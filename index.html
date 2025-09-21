@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NGS GAMESHOP</title>
+  <style>
+    /* --- same styling as before --- */
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: lightgrey;
+      color: #222
+    }
+
+    header {
+      background: #e63946;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: bold
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 1rem;
+      padding: 1rem
+    }
+
+    .game-card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s
+    }
+
+    .game-card:hover {
+      transform: scale(1.05)
+    }
+
+    .game-card img {
+      width: 100%;
+      aspect-ratio: 9/16;
+      object-fit: cover
+    }
+
+    .game-info {
+      padding: .5rem;
+      text-align: center;
+      font-weight: bold
+    }
+
+    .price {
+      color: #e63946;
+      font-size: 1.1rem;
+      font-weight: bold
+    }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      background: #f1f1f1;
+      font-size: .9rem
+    }
+
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, .6);
+      display: none;
+      justify-content: center;
+      align-items: center
+    }
+
+    .modal-content {
+      background: white;
+      padding: 1rem;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 400px
+    }
+
+    .close {
+      float: right;
+      cursor: pointer;
+      color: red;
+      font-weight: bold
+    }
+
+    button {
+      background: #e63946;
+      color: white;
+      border: none;
+      padding: .5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 1rem
+    }
+
+    button:hover {
+      background: #d62828
+    }
+
+    .admin {
+      background: #1d3557;
+      color: white;
+      padding: .5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer
+    }
+
+    .green {
+      background: #2a9d8f
+    }
+
+    .pagination {
+      text-align: center;
+      padding: 1rem
+    }
+
+    .pagination button {
+      margin: 0 5px;
+      padding: 5px 10px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer
+    }
+
+    .pagination button.active {
+      background: #e63946;
+      color: white
+    }
+  </style>
+</head>
+
+<body>
+  <header>🎮 NGS GAMESHOP</header>
+  <div id="games" class="games-grid"></div>
+  <div class="pagination" id="pagination"></div>
+
+  <div class="modal" id="gameModal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <h2 id="modalTitle"></h2>
+      <img id="modalPoster" style="width:100%;border-radius:12px">
+      <p id="modalDetail"></p>
+      <p class="price" id="modalPrice"></p>
+      <a id="telegramLink" target="_blank"><button class="green">💬 Contact on Telegram</button></a>
+    </div>
+  </div>
+
+  <footer>
+    <button class="admin" onclick="adminLogin()">Admin</button>
+    <p>© 2025 NGS GAMESHOP</p>
+  </footer>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // --- 1. Initialize Firebase ---
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+      projectId: "YOUR_PROJECT",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "SENDER_ID",
+      appId: "APP_ID"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // --- 2. Variables ---
+    const perPage = 30;
+    let currentPage = 1;
+    let games = [];
+
+    // --- 3. Render functions ---
+    function renderGames() {
+      const container = document.getElementById('games');
+      container.innerHTML = '';
+      const start = (currentPage - 1) * perPage;
+      const end = start + perPage;
+      const pageGames = games.slice(start, end);
+
+      pageGames.forEach((g, i) => {
+        const card = document.createElement('div');
+        card.className = 'game-card';
+        card.onclick = () => openModal(start + i);
+        card.innerHTML = `<img src="${g.poster}"/><div class="game-info">${g.name}<br><span class="price">${g.price}</span></div>`;
+        container.appendChild(card);
+      });
+      renderPagination();
+    }
+
+    function renderPagination() {
+      const totalPages = Math.ceil(games.length / perPage);
+      const pag = document.getElementById('pagination');
+      pag.innerHTML = '';
+      for (let p = 1; p <= totalPages; p++) {
+        const btn = document.createElement('button');
+        btn.textContent = p;
+        if (p === currentPage) btn.classList.add('active');
+        btn.onclick = () => { currentPage = p; renderGames(); };
+        pag.appendChild(btn);
+      }
+    }
+
+    function openModal(i) {
+      const g = games[i];
+      document.getElementById('modalTitle').innerText = g.name;
+      document.getElementById('modalPoster').src = g.poster;
+      document.getElementById('modalDetail').innerText = g.detail;
+      document.getElementById('modalPrice').innerText = g.price;
+      document.getElementById('telegramLink').href = 'https://t.me/+855092390972';
+      document.getElementById('gameModal').style.display = 'flex';
+    }
+    function closeModal() { document.getElementById('gameModal').style.display = 'none'; }
+
+    // --- 4. Admin Panel ---
+    function adminLogin() {
+      const pass = prompt('Enter admin password:');
+      const saved = localStorage.getItem('adminPass') || 'admin123';
+      if (pass === saved) adminPanel(); else alert('Wrong password!');
+    }
+
+    function adminPanel() {
+      const choice = prompt('Admin Panel:\n1. Add Game\n2. Edit Game\n3. Delete Game\n4. Change Password');
+      if (choice === '1') {
+        const name = prompt('Game Name:');
+        const price = prompt('Price:');
+        const detail = prompt('Detail:');
+        const poster = prompt('Poster URL:');
+        const newGame = { name, price, detail, poster };
+        db.ref('games').push(newGame);
+      }
+      if (choice === '2') {
+        const idx = parseInt(prompt('Game index to edit (1-' + games.length + '):')) - 1;
+        if (idx >= 0 && idx < games.length) {
+          const gameKey = games[idx].key;
+          const name = prompt('Name:', games[idx].name);
+          const price = prompt('Price:', games[idx].price);
+          const detail = prompt('Detail:', games[idx].detail);
+          const poster = prompt('Poster URL:', games[idx].poster);
+          db.ref('games/' + gameKey).set({ name, price, detail, poster });
+        }
+      }
+      if (choice === '3') {
+        const idx = parseInt(prompt('Game index to delete (1-' + games.length + '):')) - 1;
+        if (idx >= 0 && idx < games.length) {
+          const gameKey = games[idx].key;
+          db.ref('games/' + gameKey).remove();
+        }
+      }
+      if (choice === '4') {
+        const newPass = prompt('New Password:');
+        localStorage.setItem('adminPass', newPass);
+      }
+    }
+
+    // --- 5. Listen to Firebase updates in real-time ---
+    db.ref('games').on('value', snapshot => {
+      const data = snapshot.val() || {};
+      // Convert object to array and store key
+      games = [];
+      for (const key in data) {
+        games.push({ ...data[key], key });
+      }
+      const totalPages = Math.ceil(games.length / perPage);
+      if (currentPage > totalPages) currentPage = totalPages || 1;
+      renderGames();
+    });
+
+    // --- 6. Initialize with some default games if empty ---
+    db.ref('games').once('value', snapshot => {
+      if (!snapshot.exists()) {
+        for (let i = 1; i <= 40; i++) {
+          db.ref('games').push({
+            name: 'Game ' + i,
+            price: '$' + (i * 2),
+            detail: 'Description of Game ' + i,
+            poster: 'https://via.placeholder.com/300x500?text=Game+' + i
+          });
+        }
+      }
+    });
+  </script>
+</body>
+
+</html>
